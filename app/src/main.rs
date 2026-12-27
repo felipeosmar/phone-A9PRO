@@ -1,9 +1,14 @@
-//! Controle do fone A9PRO para Linux — janela em egui.
+//! Controle do fone A9PRO para Linux e Windows — janela em egui.
+// No Windows, a versão de release abre só a janela do programa, sem o console por trás.
+#![cfg_attr(all(windows, not(debug_assertions), not(test)), windows_subsystem = "windows")]
 
+// Só no Linux: conexão LE direta por soquete L2CAP (att.rs) e controles do estojo por uinput (remote.rs).
+#[cfg(target_os = "linux")]
 mod att;
 mod ble;
 mod languages;
 mod protocol;
+#[cfg(target_os = "linux")]
 mod remote;
 mod shot;
 
@@ -98,14 +103,24 @@ struct App {
     /// Desconectado pela pessoa: não reconecta sozinho até ela escolher um fone.
     paused: bool,
     /// Controles do menu do estojo (câmera, vídeo curto, assistente) recebidos pelo fone.
+    /// Só no Linux (uinput/evdev, veja remote.rs).
+    #[cfg(target_os = "linux")]
     remote: Option<remote::Remote>,
+    #[cfg(target_os = "linux")]
     remote_rx: Option<Receiver<remote::Note>>,
+    #[cfg(target_os = "linux")]
     remote_dev: Option<String>,
+    #[cfg(target_os = "linux")]
     remote_on: bool,
+    #[cfg(target_os = "linux")]
     remote_last: Vec<(String, bool)>,
 }
 
 fn config_file() -> Option<std::path::PathBuf> {
+    // Windows: %APPDATA%\controle-fone; Linux: $XDG_CONFIG_HOME ou ~/.config.
+    #[cfg(windows)]
+    let base = std::env::var_os("APPDATA").map(std::path::PathBuf::from)?;
+    #[cfg(not(windows))]
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(std::path::PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))?;
@@ -140,6 +155,7 @@ impl App {
         if shot.is_none() {
             link.send(Cmd::Scan);
         }
+        #[cfg(target_os = "linux")]
         let (remote, remote_rx) = if shot.is_none() {
             let (rtx, rrx) = channel();
             let ctx = cc.egui_ctx.clone();
@@ -174,14 +190,20 @@ impl App {
             supported_langs: None,
             supported_eq: None,
             paused: false,
+            #[cfg(target_os = "linux")]
             remote,
+            #[cfg(target_os = "linux")]
             remote_rx,
+            #[cfg(target_os = "linux")]
             remote_dev: None,
+            #[cfg(target_os = "linux")]
             remote_on: true,
+            #[cfg(target_os = "linux")]
             remote_last: Vec::new(),
         }
     }
 
+    #[cfg(target_os = "linux")]
     fn handle_remote(&mut self, now: f64) {
         let Some(rx) = &self.remote_rx else { return };
         let notes: Vec<remote::Note> = rx.try_iter().collect();
@@ -444,6 +466,7 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let now = ctx.input(|i| i.time);
         self.handle_events(now);
+        #[cfg(target_os = "linux")]
         self.handle_remote(now);
         if let Some(t) = self.rescan_at {
             if now >= t {
@@ -773,6 +796,7 @@ impl App {
                 });
             });
 
+            #[cfg(target_os = "linux")]
             card(r, pal, "Controles do estojo", |ui| {
                 // Câmera, vídeo curto e assistente de voz do menu do estojo chegam pelo fone como
                 // teclado/caneta Bluetooth (não pelo canal BLE do app); veja remote.rs.
@@ -895,7 +919,20 @@ fn diagnose() {
     println!("tempo esgotado");
 }
 
+/// Ícone da janela: o mesmo PNG do atalho do Linux, embutido no programa.
+fn window_icon() -> Option<egui::IconData> {
+    let png = include_bytes!("../assets/controle-fone.png");
+    let img = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?.into_rgba8();
+    let (width, height) = img.dimensions();
+    Some(egui::IconData { rgba: img.into_raw(), width, height })
+}
+
 fn main() -> eframe::Result<()> {
+    if std::env::args().any(|a| a == "--version" || a == "-V") {
+        println!("controle-fone {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    #[cfg(target_os = "linux")]
     if std::env::args().any(|a| a == "--diagnostico-controles") {
         // Verifica as peças dos controles do estojo sem precisar tocar no estojo.
         let t = std::fs::read_to_string("/proc/bus/input/devices").unwrap_or_default();
@@ -924,6 +961,15 @@ fn main() -> eframe::Result<()> {
         .with_title("Controle do Fone")
         .with_inner_size([1040.0, 720.0])
         .with_min_inner_size([760.0, 520.0]);
+    // Mesmo nome do atalho controle-fone.desktop: no Wayland é o que liga a janela ao ícone.
+    // Só no Wayland, porque no X11 o egui trocaria o WM_CLASS que o programa sempre teve.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        viewport = viewport.with_app_id("controle-fone");
+    }
+    if let Some(icon) = window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
     if shot.is_some() {
         viewport = viewport.with_active(false);
         #[cfg(target_os = "windows")]
@@ -934,5 +980,42 @@ fn main() -> eframe::Result<()> {
     let shooting = shot.is_some();
     // Na captura, sem esperar o vsync: uma janela coberta no Wayland deixa de receber quadros.
     let options = eframe::NativeOptions { viewport, run_and_return: true, vsync: !shooting, ..Default::default() };
-    eframe::run_native("Controle do Fone", options, Box::new(move |cc| Ok(Box::new(App::new(cc, shot)))))
+    let result = eframe::run_native("Controle do Fone", options, Box::new(move |cc| Ok(Box::new(App::new(cc, shot)))));
+    // No Windows não há console para mostrar o erro: sem isto o programa fecharia sem aviso.
+    #[cfg(windows)]
+    if let (Err(e), false) = (&result, shooting) {
+        error_box(&format!(
+            "Não foi possível abrir a janela do programa.\n\n\
+             Ele precisa de uma placa de vídeo com OpenGL 2.0 ou mais novo (máquinas virtuais e acesso \
+             remoto às vezes não têm). Instalar ou atualizar o driver da placa de vídeo pode resolver.\n\n\
+             Detalhe técnico: {e}"
+        ));
+    }
+    result
+}
+
+/// Caixa de mensagem de erro do Windows (o programa roda sem console).
+#[cfg(windows)]
+fn error_box(text: &str) {
+    #[link(name = "user32")]
+    extern "system" {
+        fn MessageBoxW(hwnd: *mut std::ffi::c_void, text: *const u16, caption: *const u16, kind: u32) -> i32;
+    }
+    const MB_ICONERROR: u32 = 0x10; // ícone de erro, só com o botão OK
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let (text, title) = (wide(text), wide("Controle do Fone"));
+    // SAFETY: as duas strings UTF-16 terminam em zero e vivem até a chamada voltar.
+    unsafe {
+        MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_ICONERROR);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn window_icon_decodes() {
+        let icon = super::window_icon().expect("o PNG embutido deve abrir");
+        assert_eq!((icon.width, icon.height), (256, 256));
+        assert_eq!(icon.rgba.len(), 256 * 256 * 4);
+    }
 }

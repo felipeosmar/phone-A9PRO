@@ -1,11 +1,13 @@
-//! Conversa com o fone pelo Bluetooth (BlueZ, via btleplug), numa linha de execução própria.
+//! Conversa com o fone pelo Bluetooth (btleplug: BlueZ no Linux, WinRT no Windows), numa linha de execução própria.
 
 use crate::protocol::{self as p, Cipher, Merger};
 use btleplug::api::{Central, CentralEvent, Manager as _, Peripheral as _, ScanFilter, WriteType};
 use btleplug::platform::{Adapter, Manager, Peripheral};
 use futures::StreamExt;
+#[cfg(target_os = "linux")]
 use crate::att;
 use std::sync::mpsc::Sender;
+#[cfg(target_os = "linux")]
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
@@ -136,6 +138,12 @@ async fn worker(mut rx: UnboundedReceiver<Cmd>, out: Out) {
                 let Some(cmd) = cmd else { break };
                 match cmd {
                     Cmd::Scan => {
+                        // No Windows, com o rádio desligado a busca começa "sem erro" e não acha nada.
+                        #[cfg(windows)]
+                        if let Ok(btleplug::api::CentralState::PoweredOff) = adapter.adapter_state().await {
+                            out.emit(Event::Status("O Bluetooth deste computador está desligado. Ligue e busque de novo.".into()));
+                            continue;
+                        }
                         match adapter.start_scan(ScanFilter::default()).await {
                             Ok(()) => {
                                 scan_until = Some(Instant::now() + Duration::from_secs(SCAN_SECONDS));
@@ -264,25 +272,32 @@ async fn connect(adapter: &Adapter, id: &str, scan_mac: Option<String>, out: &Ou
     let name = props.as_ref().and_then(|x| x.local_name.clone()).unwrap_or_else(|| "Fone".into());
     let address = props.as_ref().map(|x| x.address.to_string());
 
-    let addr_type = match props.as_ref().and_then(|x| x.address_type) {
-        Some(btleplug::api::AddressType::Random) => att::BDADDR_LE_RANDOM,
-        _ => att::BDADDR_LE_PUBLIC,
-    };
     let (ftx, mut frx) = unbounded_channel();
 
-    // 1º: conexão LE direta (o BlueZ tentaria conexão clássica com esta caixa).
-    let mut transport = None;
-    if let Some(addr) = address.clone() {
-        out.emit(Event::Status("Conectando…".into()));
-        match direct(addr.clone(), addr_type, ftx.clone()).await {
-            Ok(t) => {
-                out.log(format!("conexão LE direta com {addr}"));
-                transport = Some(t);
+    // 1º: conexão LE direta (o BlueZ tentaria conexão clássica com esta caixa). Só no Linux:
+    // usa um soquete L2CAP (att.rs). No Windows a conexão vai direto pela pilha do sistema.
+    #[cfg(target_os = "linux")]
+    let transport = {
+        let addr_type = match props.as_ref().and_then(|x| x.address_type) {
+            Some(btleplug::api::AddressType::Random) => att::BDADDR_LE_RANDOM,
+            _ => att::BDADDR_LE_PUBLIC,
+        };
+        let mut transport = None;
+        if let Some(addr) = address.clone() {
+            out.emit(Event::Status("Conectando…".into()));
+            match direct(addr.clone(), addr_type, ftx.clone()).await {
+                Ok(t) => {
+                    out.log(format!("conexão LE direta com {addr}"));
+                    transport = Some(t);
+                }
+                Err(e) => out.log(format!("conexão LE direta falhou: {e}; tentando pelo BlueZ")),
             }
-            Err(e) => out.log(format!("conexão LE direta falhou: {e}; tentando pelo BlueZ")),
         }
-    }
-    // 2º: pelo BlueZ (btleplug).
+        transport
+    };
+    #[cfg(not(target_os = "linux"))]
+    let transport: Option<Transport> = None;
+    // 2º: pelo btleplug (BlueZ no Linux, WinRT no Windows).
     let transport = match transport {
         Some(t) => t,
         None => via_bluez(&per, ftx, out).await?,
@@ -336,6 +351,8 @@ async fn connect(adapter: &Adapter, id: &str, scan_mac: Option<String>, out: &Ou
 
 /// Como os bytes chegam ao fone.
 enum Transport {
+    /// Soquete L2CAP próprio (só no Linux).
+    #[cfg(target_os = "linux")]
     Direct(Arc<att::Att>, u16),
     Bluez(Peripheral, btleplug::api::Characteristic),
 }
@@ -343,6 +360,7 @@ enum Transport {
 impl Transport {
     async fn write(&self, data: &[u8]) -> Result<(), String> {
         match self {
+            #[cfg(target_os = "linux")]
             Transport::Direct(a, h) => {
                 let (a, h, data) = (a.clone(), *h, data.to_vec());
                 tokio::task::spawn_blocking(move || {
@@ -360,6 +378,7 @@ impl Transport {
     }
     async fn disconnect(&self) {
         match self {
+            #[cfg(target_os = "linux")]
             Transport::Direct(a, _) => a.close(),
             Transport::Bluez(per, _) => {
                 let _ = per.disconnect().await;
@@ -368,6 +387,7 @@ impl Transport {
     }
 }
 
+#[cfg(target_os = "linux")]
 async fn direct(addr: String, addr_type: u8, ftx: UnboundedSender<(u16, Vec<u8>)>) -> Result<Transport, String> {
     let (a, notes, h) = tokio::task::spawn_blocking(move || {
         let (a, notes) = att::Att::connect(&addr, addr_type, Duration::from_millis(CONNECT_TIMEOUT_MS))?;
@@ -395,10 +415,13 @@ async fn direct(addr: String, addr_type: u8, ftx: UnboundedSender<(u16, Vec<u8>)
     Ok(Transport::Direct(Arc::new(a), value))
 }
 
+/// Como a pilha Bluetooth aparece nas mensagens de status.
+const STACK: &str = if cfg!(target_os = "linux") { " pelo BlueZ" } else { "" };
+
 async fn via_bluez(per: &Peripheral, ftx: UnboundedSender<(u16, Vec<u8>)>, out: &Out) -> Result<Transport, String> {
     let mut last = String::new();
     for attempt in 1..=CONNECT_TRIES {
-        out.emit(Event::Status(format!("Conectando pelo BlueZ… (tentativa {attempt} de {CONNECT_TRIES})")));
+        out.emit(Event::Status(format!("Conectando{STACK}… (tentativa {attempt} de {CONNECT_TRIES})")));
         match timeout(Duration::from_millis(CONNECT_TIMEOUT_MS), per.connect()).await {
             Ok(Ok(())) => {
                 last.clear();
