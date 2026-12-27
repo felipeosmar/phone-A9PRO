@@ -464,19 +464,20 @@ mod tests {
     }
     #[test]
     fn real_case_info_and_adv() {
-        // Dados recebidos da caixa real (26/12/2026).
-        let info: Vec<u8> = vec![3, 2, 0, 1, 5, 6, 0, 0, 0x89, 0xB0, 0x24, 0x62, 8, 4, 9, 0, 1, 0, 10, 20, 74, 117, 110, 32, 49, 51, 32, 50, 48, 50, 54, 32, 49, 54, 58, 52, 55, 58, 50, 49, 12, 19, 81, 89, 83, 57, 49, 95, 86, 48, 49, 95, 50, 95, 50, 53, 48, 57, 48, 50, 53, 14, 4, 0, 0xD0, 7, 0];
+        // Formato recebido da caixa real (26/12/2026). Endereço, série e id da imagem foram
+        // trocados por valores fictícios; o resto (tipo, baterias, firmware) é o original.
+        let info: Vec<u8> = vec![3, 2, 0, 1, 5, 6, 0, 0, 0x12, 0x34, 0x56, 0x78, 8, 4, 9, 0, 1, 0, 10, 20, 74, 117, 110, 32, 49, 51, 32, 50, 48, 50, 54, 32, 49, 54, 58, 52, 55, 58, 50, 49, 12, 19, 81, 89, 83, 57, 49, 95, 86, 48, 49, 95, 50, 95, 50, 53, 48, 57, 48, 50, 53, 14, 4, 0, 0xD0, 7, 0];
         let mut i = Info::default();
         i.merge(&info);
-        assert_eq!(i.serial.as_deref(), Some("000089B02462"));
+        assert_eq!(i.serial.as_deref(), Some("000012345678"));
         assert_eq!(i.compile_time.as_deref(), Some("Jun 13 2026 16:47:21"));
         assert_eq!(i.hardware.as_deref(), Some("QYS91_V01_2_2509025"));
         assert_eq!(i.platform, Some(256));
-        let mfr = [0x53, 0xd5, 0x94, 0x97, 0x12, 0x72, 0x55, 0x51, 0xe4, 0x0c, 0x0d, 0x47, 0xd4, 0xb1, 0xb6, 0x6b, 0xb9, 0x10, 0xc2];
+        let mfr = [0x53, 0xd5, 0x94, 0x97, 0xd4, 0xd7, 0xd6, 0xd1, 0xe4, 0x0c, 0x0d, 0x47, 0xd4, 0xb1, 0xb6, 0x01, 0x16, 0x67, 0x74];
         let a = decode_adv(&mfr).unwrap();
         assert_eq!(format!("{:08X}", a.kind), "92D8D931");
-        assert_eq!(format!("{:08X}", a.image), "17C56CBE");
-        assert_eq!(decode_scan(&mfr).unwrap(), "41:42:C7:A7:80:84");
+        assert_eq!(format!("{:08X}", a.image), "A1B2C3D4");
+        assert_eq!(decode_scan(&mfr).unwrap(), "41:42:01:02:03:04");
     }
     #[test]
     fn feature_bits() {

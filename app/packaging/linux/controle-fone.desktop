@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Controle do Fone
+GenericName=Controle de fone Bluetooth
+Comment=Bateria, equalizador e controle de ruído do fone A9PRO
+Exec=controle-fone
+Icon=controle-fone
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=fone;bluetooth;A9PRO;equalizador;
+StartupWMClass=controle-fone

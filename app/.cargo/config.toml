@@ -1,0 +1,5 @@
+# Windows (MSVC): embute o runtime do C no .exe, para ele abrir sem o
+# "Microsoft Visual C++ Redistributable" instalado. Compile com
+# `--target x86_64-pc-windows-msvc` para a opção valer só para o programa.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

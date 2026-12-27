@@ -1,0 +1,329 @@
+# Compila o Controle do Fone para Windows (.exe) e Linux (AppImage).
+#
+# - Pull request da Dev para a main: compila, testa e confere as regras do merge (origem Dev e
+#   versão nova), para validar antes do merge.
+# - Push na main (o merge da Dev): compila, testa e publica a release vX.Y.Z,
+#   com X.Y.Z lido de app/Cargo.toml. A versão precisa ser nova a cada merge.
+# - Execução manual (Actions → Release → Run workflow): compila em qualquer branch, sem publicar.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # No PR, um push novo cancela a validação anterior; na main cada commit tem o seu grupo.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Os nomes "Versão", "Regras do merge", "Windows (.exe)" e "Linux (AppImage)" são checks
+  # obrigatórios do ruleset "Proteção da main" (Settings → Rules → Rulesets). Ao renomear um
+  # desses jobs, atualize o ruleset; senão o merge fica esperando um check que não vem mais.
+  meta:
+    name: Versão
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      exists: ${{ steps.v.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Ler a versão de app/Cargo.toml
+        id: v
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("app/Cargo.toml", "rb"))["package"]["version"])')
+          lock_version=$(python3 -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("app/Cargo.lock", "rb"))["package"] if p["name"] == "controle-fone"))')
+          if [ "$lock_version" != "$version" ]; then
+            echo "::error title=Cargo.lock desatualizado::app/Cargo.toml está em ${version}, mas app/Cargo.lock está em ${lock_version}. Rode 'cargo update --workspace --offline' dentro de app/ e faça commit do Cargo.lock."
+            exit 1
+          fi
+          tag="v${version}"
+          # --exit-code: 0 = a tag existe, 2 = não existe, outro valor = falha ao consultar.
+          rc=0
+          git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null || rc=$?
+          case "$rc" in
+            0) exists=true ;;
+            2) exists=false ;;
+            *) echo "::error title=Tags do repositório::git ls-remote saiu com o código ${rc}."; exit 1 ;;
+          esac
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "exists=${exists}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Versão **${version}** (tag \`${tag}\`; já publicada: ${exists})" >> "$GITHUB_STEP_SUMMARY"
+
+  gate:
+    name: Regras do merge
+    needs: meta
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Conferir a origem e a versão
+        env:
+          EXISTS: ${{ needs.meta.outputs.exists }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          ok=true
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # Comparado no bash, que diferencia maiúsculas: nas expressões do Actions 'Dev' == 'dev'.
+            if [ "$GITHUB_HEAD_REF" != "Dev" ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+              echo "::error title=Origem do merge::A main só recebe pull request da branch Dev deste repositório (este veio de ${HEAD_REPO}:${GITHUB_HEAD_REF})."
+              ok=false
+            fi
+          fi
+          if [ "$EXISTS" = "true" ]; then
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::warning title=Versão já publicada::${TAG} já existe; esta execução só compila."
+            else
+              echo "::error title=Versão já publicada::A release ${TAG} já existe. Aumente 'version' em app/Cargo.toml na branch Dev."
+              ok=false
+            fi
+          fi
+          if [ "$ok" != true ]; then exit 1; fi
+          echo "Regras do merge conferidas." >> "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    name: Windows (.exe)
+    needs: meta
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      TARGET: x86_64-pc-windows-msvc
+      VERSION: ${{ needs.meta.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+
+      # Actions de terceiros fixadas pelo SHA do commit: um ref movido não muda os binários.
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # branch stable em 10/12/2026
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app
+
+      # Com --target, o +crt-static de app/.cargo/config.toml vale só para o programa
+      # (não para build scripts): o .exe roda sem o Visual C++ Redistributable.
+      - name: Testes
+        run: cargo test --release --locked --target "$TARGET"
+
+      - name: Compilar
+        run: cargo build --release --locked --target "$TARGET"
+
+      - name: Conferir que o .exe não depende do runtime do Visual C++
+        run: |
+          set -euo pipefail
+          exe="target/$TARGET/release/controle-fone.exe"
+          readobj=$(command -v llvm-readobj || true)
+          if [ -z "$readobj" ] && [ -x "/c/Program Files/LLVM/bin/llvm-readobj.exe" ]; then
+            readobj="/c/Program Files/LLVM/bin/llvm-readobj.exe"
+          fi
+          if [ -n "$readobj" ]; then
+            dlls=$("$readobj" --coff-imports "$exe" | tr -d '\r' | sed -n 's/^ *Name: \(.*\.[dD][lL][lL]\)$/\1/p' | sort -fu)
+          else
+            echo "::warning title=llvm-readobj::Não encontrado; conferindo os nomes de DLL no próprio binário."
+            dlls=$(grep -a -o -i -E '[a-z0-9_.-]+\.dll' "$exe" | sort -fu)
+          fi
+          echo "DLLs importadas:"
+          echo "$dlls"
+          if echo "$dlls" | grep -i -E '^(vcruntime|msvcp|ucrtbase|api-ms-win-crt-)'; then
+            echo "::error title=Runtime do Visual C++::O .exe importa as DLLs acima; o +crt-static não valeu."
+            exit 1
+          fi
+
+      - name: Teste rápido do .exe (--version)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $exe = (Resolve-Path "target/$env:TARGET/release/controle-fone.exe").Path
+          $out = Join-Path $env:RUNNER_TEMP 'version.txt'
+          $p = Start-Process -FilePath $exe -ArgumentList '--version' -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
+          if ($p.ExitCode -ne 0) { throw "controle-fone.exe --version saiu com o código $($p.ExitCode)" }
+          # Só informativo: o .exe é de janela (sem console) e a saída depende do redirecionamento.
+          $text = "$(Get-Content -Raw $out)".Trim()
+          Write-Host "Saída: $text"
+          if ($text -ne "controle-fone $env:VERSION") {
+            Write-Host "::warning title=Saída do --version::Esperado 'controle-fone $env:VERSION', veio '$text'."
+          }
+
+      - name: Separar o arquivo da release
+        run: |
+          mkdir -p dist
+          cp "target/$TARGET/release/controle-fone.exe" "dist/controle-fone-${VERSION}-windows-x86_64.exe"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: app/dist/*.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux (AppImage)
+    needs: meta
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Compila sobre o Ubuntu 22.04 (glibc 2.35): o AppImage roda em distros de 2022 para cá.
+    container: ubuntu:22.04
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - name: Pacotes do sistema
+        working-directory: /
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl desktop-file-utils file gcc git libc6-dev libdbus-1-dev pkg-config zstd
+
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # branch stable em 10/12/2026
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app
+
+      - name: Testes
+        run: cargo test --release --locked
+
+      - name: Compilar
+        run: cargo build --release --locked
+
+      - name: Gerar o AppImage
+        env:
+          LINUXDEPLOY_TAG: 1-alpha-20251107-1
+          LINUXDEPLOY_SHA256: c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
+          # Runtime do AppImage (o primeiro código que roda no computador de quem abre o arquivo):
+          # fixado por versão e sha256, no lugar do "continuous" que o appimagetool baixaria.
+          RUNTIME_TAG: "20251108"
+          RUNTIME_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "1"
+          ARCH: x86_64
+        run: |
+          set -euxo pipefail
+          desktop-file-validate packaging/linux/controle-fone.desktop
+          ld="$RUNNER_TEMP/linuxdeploy-x86_64.AppImage"
+          curl -fsSL --retry 5 -o "$ld" \
+            "https://github.com/linuxdeploy/linuxdeploy/releases/download/${LINUXDEPLOY_TAG}/linuxdeploy-x86_64.AppImage"
+          echo "${LINUXDEPLOY_SHA256}  ${ld}" | sha256sum -c -
+          chmod +x "$ld"
+          rt="$RUNNER_TEMP/runtime-x86_64"
+          curl -fsSL --retry 5 -o "$rt" \
+            "https://github.com/AppImage/type2-runtime/releases/download/${RUNTIME_TAG}/runtime-x86_64"
+          echo "${RUNTIME_SHA256}  ${rt}" | sha256sum -c -
+          export LDAI_RUNTIME_FILE="$rt"
+          export LINUXDEPLOY_OUTPUT_VERSION="$VERSION"
+          export LDAI_OUTPUT="controle-fone-${VERSION}-x86_64.AppImage"
+          # A libdbus e o que ela puxa vêm do sistema (todo Linux com BlueZ tem): empacotar
+          # versões antigas delas pode conflitar com os drivers de vídeo carregados por dlopen.
+          "$ld" --appdir AppDir \
+            --executable target/release/controle-fone \
+            --desktop-file packaging/linux/controle-fone.desktop \
+            --icon-file assets/controle-fone.png \
+            --exclude-library 'libdbus-1.so*' \
+            --exclude-library 'libsystemd.so*' \
+            --exclude-library 'libgcrypt.so*' \
+            --exclude-library 'liblzma.so*' \
+            --exclude-library 'libzstd.so*' \
+            --exclude-library 'liblz4.so*' \
+            --exclude-library 'libcap.so*' \
+            --output appimage
+          mkdir -p dist
+          mv "$LDAI_OUTPUT" dist/
+
+      - name: Teste rápido do AppImage (--version)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          out=$("./dist/controle-fone-${VERSION}-x86_64.AppImage" --appimage-extract-and-run --version)
+          echo "Saída: ${out}"
+          if [ "$out" != "controle-fone ${VERSION}" ]; then
+            echo "::error title=Saída do --version::Esperado 'controle-fone ${VERSION}', veio '${out}'."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: app/dist/*.AppImage
+          if-no-files-found: error
+
+  release:
+    name: Publicar release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [meta, gate, windows, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      # Uma release por vez, sem cancelar nenhuma; entre merges quase simultâneos a ordem não é
+      # garantida (por isso o --latest abaixo só vale para a maior versão).
+      # (queue: max existe desde maio de 2026; o actionlint 1.7.12 ainda não conhece a chave.)
+      group: release
+      queue: max
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Somas SHA-256
+        working-directory: dist
+        run: |
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Criar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          notes="## Downloads
+          - **Windows 10/11 (64 bits):** \`controle-fone-${VERSION}-windows-x86_64.exe\`. Baixe e abra. Se o Windows avisar que o programa não é reconhecido, clique em **Mais informações → Executar assim mesmo**.
+          - **Linux (x86_64):** \`controle-fone-${VERSION}-x86_64.AppImage\`. Baixe, rode \`chmod +x controle-fone-${VERSION}-x86_64.AppImage\` e abra. Precisa do Bluetooth (BlueZ) ligado.
+          - \`SHA256SUMS.txt\`: somas para conferir os arquivos.
+
+          No Windows, os controles do menu do estojo (câmera e vídeo curto) não estão disponíveis; o resto funciona igual.
+          A versão para Windows ainda não foi testada com o fone."
+          # "Latest" (o link releases/latest do README) só se esta for a maior versão publicada.
+          latest=true
+          atual=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -n "$atual" ] && [ "$(printf '%s\n%s\n' "${atual#v}" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            latest=false
+          fi
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Controle do Fone $TAG" \
+            --notes "$notes" \
+            --generate-notes \
+            --latest="$latest"

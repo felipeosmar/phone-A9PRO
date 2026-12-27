@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Ícone do Controle do Fone. O PNG de 256x256 ao lado é gerado com o mesmo desenho. -->
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="#007BFF"/>
+  <path d="M 64 150 V 128 A 64 64 0 0 1 192 128 V 150" fill="none" stroke="#FFFFFF" stroke-width="18"/>
+  <rect x="42" y="138" width="44" height="72" rx="16" fill="#FFFFFF"/>
+  <rect x="170" y="138" width="44" height="72" rx="16" fill="#FFFFFF"/>
+</svg>
