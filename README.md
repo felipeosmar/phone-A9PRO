@@ -21,22 +21,33 @@ ou mais nova.
 ### Diferenças entre Windows e Linux
 
 - **Controles do estojo** (câmera e vídeo curto pelo menu do estojo): só no Linux. O fone os envia como
-  teclado/caneta Bluetooth e o programa os trata pelo `uinput` do Linux.
+  teclado/caneta Bluetooth; o programa lê esses eventos pelo `evdev` do Linux, segura-os para o sistema
+  não agir sozinho e faz o equivalente no computador (foto pela webcam e teclas de vídeo por um teclado
+  virtual `uinput`).
 - **Conexão LE direta**: só no Linux, onde contorna o BlueZ (ele tenta conexão clássica com este estojo).
   No Windows a conexão usa a pilha Bluetooth do próprio sistema.
 
 ## Compilar
 
-O código fica em [`app/`](app/README.md): `cd app && cargo build --release`.
+O código fica em [`app/`](app/README.md). Precisa do Rust estável ([rustup](https://rustup.rs)) e de:
+
+- **Linux (Debian/Ubuntu):** `sudo apt install build-essential pkg-config libdbus-1-dev`
+  (no Fedora: `sudo dnf install gcc pkgconf-pkg-config dbus-devel`).
+- **Windows:** Visual Studio Build Tools com a carga de trabalho "Desenvolvimento para desktop com C++".
+
+Depois: `cd app && cargo build --release`.
 
 ## Como sai uma versão nova
 
 1. Trabalhe na branch `Dev`.
-2. Aumente `version` em `app/Cargo.toml` (ex.: 2.0.0 → 2.0.1).
+2. Aumente `version` em `app/Cargo.toml` (ex.: 2.0.0 → 2.0.1) e atualize o `app/Cargo.lock` com
+   `cd app && cargo update --workspace --offline`. Faça commit dos dois arquivos.
 3. Abra um pull request da `Dev` para a `main`: o GitHub Actions compila Windows e Linux para conferir.
-4. Faça o merge: a automação compila de novo e publica a release `vX.Y.Z` com o `.exe`, o `.AppImage`
-   e o `SHA256SUMS.txt`.
+4. Faça o merge pelo botão **Merge pull request** (só esse método é aceito): a automação compila de novo
+   e publica a release `vX.Y.Z` com o `.exe`, o `.AppImage` e o `SHA256SUMS.txt`.
 
-Se a versão não mudar, a checagem do pull request falha avisando para aumentá-la. A `main` é protegida:
-só recebe merge por pull request vindo da `Dev`, com as compilações e a versão nova aprovadas. Depois de
-cada merge, traga a `main` para a `Dev`: estando na `Dev`, `git pull origin main` e `git push`.
+Se já existir release dessa versão (tag `vX.Y.Z`), a checagem do pull request falha avisando para
+aumentá-la. A `main` é protegida: só recebe merge por pull request vindo da `Dev`, com as compilações e a
+versão nova aprovadas. Depois de cada merge, traga a `main` para a `Dev` (estando na `Dev`):
+
+    git fetch origin && git merge --no-edit origin/main && git push

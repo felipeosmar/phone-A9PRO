@@ -961,10 +961,11 @@ fn main() -> eframe::Result<()> {
         .with_title("Controle do Fone")
         .with_inner_size([1040.0, 720.0])
         .with_min_inner_size([760.0, 520.0]);
-    // Mesmo nome do atalho controle-fone.desktop: no Wayland é o que liga a janela ao ícone.
-    // Só no Wayland, porque no X11 o egui trocaria o WM_CLASS que o programa sempre teve.
+    // Mesmo nome do StartupWMClass do controle-fone.desktop: é o que liga a janela ao atalho.
+    // No Wayland vira o app_id; no X11, a classe do WM_CLASS (sem isto, no AppImage a classe
+    // seria o nome do arquivo .AppImage).
     #[cfg(target_os = "linux")]
-    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+    {
         viewport = viewport.with_app_id("controle-fone");
     }
     if let Some(icon) = window_icon() {

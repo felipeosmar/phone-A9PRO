@@ -14,7 +14,10 @@ No Linux precisa do Bluetooth (BlueZ) ligado. O último fone usado fica em
 e é reconectado sozinho. Os controles do menu do estojo (câmera e vídeo curto) e a conexão LE
 direta existem só no Linux.
 
-No Windows o programa abre sem console. Para ver a saída de `--version` ou `--diagnostico`
-(este leva até 1 minuto), mande para um arquivo: `controle-fone.exe --diagnostico > diag.txt`.
+No Windows o programa abre sem console. Para guardar a saída de `--version` ou `--diagnostico`
+(este leva até 1 minuto), rode no PowerShell, na pasta do .exe (troque o nome se for o arquivo
+baixado da release):
 
-As regras do protocolo, com a origem de cada valor, estão em MECHANICS.md.
+    Start-Process .\controle-fone.exe -ArgumentList '--diagnostico' -Wait -NoNewWindow -RedirectStandardOutput diag.txt
+
+As regras do protocolo, com a origem de cada valor, estão em [MECHANICS.md](MECHANICS.md).
