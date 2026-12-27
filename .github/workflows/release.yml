@@ -47,7 +47,7 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("app/Cargo.toml", "rb"))["package"]["version"])')
           lock_version=$(python3 -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("app/Cargo.lock", "rb"))["package"] if p["name"] == "controle-fone"))')
           if [ "$lock_version" != "$version" ]; then
-            echo "::error title=Cargo.lock desatualizado::app/Cargo.toml está em ${version}, mas app/Cargo.lock está em ${lock_version}. Rode 'cargo update --workspace --offline' dentro de app/ e faça commit do Cargo.lock."
+            echo "::error title=Cargo.lock desatualizado::app/Cargo.toml está em ${version}, mas app/Cargo.lock está em ${lock_version}. Rode 'cargo update --workspace' dentro de app/ e faça commit do Cargo.lock."
             exit 1
           fi
           tag="v${version}"
@@ -313,8 +313,7 @@ jobs:
           - **Linux (x86_64):** \`controle-fone-${VERSION}-x86_64.AppImage\`. Baixe, rode \`chmod +x controle-fone-${VERSION}-x86_64.AppImage\` e abra. Precisa do Bluetooth (BlueZ) ligado.
           - \`SHA256SUMS.txt\`: somas para conferir os arquivos.
 
-          No Windows, os controles do menu do estojo (câmera e vídeo curto) não estão disponíveis; o resto funciona igual.
-          A versão para Windows ainda não foi testada com o fone."
+          No Windows, os controles do menu do estojo (câmera e vídeo curto) não estão disponíveis, e o programa ainda não foi testado com o fone."
           # "Latest" (o link releases/latest do README) só se esta for a maior versão publicada.
           latest=true
           atual=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)

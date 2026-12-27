@@ -41,7 +41,7 @@ Depois: `cd app && cargo build --release`.
 
 1. Trabalhe na branch `Dev`.
 2. Aumente `version` em `app/Cargo.toml` (ex.: 2.0.0 → 2.0.1) e atualize o `app/Cargo.lock` com
-   `cd app && cargo update --workspace --offline`. Faça commit dos dois arquivos.
+   `cd app && cargo update --workspace`. Faça commit dos dois arquivos.
 3. Abra um pull request da `Dev` para a `main`: o GitHub Actions compila Windows e Linux para conferir.
 4. Faça o merge pelo botão **Merge pull request** (só esse método é aceito): a automação compila de novo
    e publica a release `vX.Y.Z` com o `.exe`, o `.AppImage` e o `SHA256SUMS.txt`.
