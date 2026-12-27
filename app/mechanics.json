@@ -1,0 +1,534 @@
+{
+ "version": 1,
+ "values": [
+  {
+   "name": "serviço BLE",
+   "group": "bluetooth",
+   "value": "0000AA00-D102-E111-9B23-00025B00A5C7",
+   "source": "LeManager.LINK_SERVICE / LeManager.a(BluetoothDevice) @013e"
+  },
+  {
+   "name": "característica de comando",
+   "group": "bluetooth",
+   "value": "0000AA01-D102-E111-9B23-00025B00A5C7",
+   "source": "LeManager.COMMAND_CHARACTERISTIC / LeManager.a(BluetoothDevice) @014b"
+  },
+  {
+   "name": "escrita com resposta",
+   "group": "bluetooth",
+   "value": true,
+   "source": "LeManager.a(BluetoothDevice) @01da g2.WithResponse"
+  },
+  {
+   "name": "MTU pedido",
+   "group": "bluetooth",
+   "value": 240,
+   "unit": "bytes",
+   "source": "x1.b requestMtu(0xF0)"
+  },
+  {
+   "name": "espera após notificações",
+   "group": "bluetooth",
+   "value": 100,
+   "unit": "ms",
+   "source": "LeManager.a(BluetoothDevice)"
+  },
+  {
+   "name": "tentativas de conexão",
+   "group": "bluetooth",
+   "value": 1,
+   "source": "d0.invokeSuspend (reconexão: uma conexão por ciclo, ciclo sem fim)"
+  },
+  {
+   "name": "intervalo entre tentativas",
+   "group": "bluetooth",
+   "value": 1000,
+   "unit": "ms",
+   "source": "d0.invokeSuspend @041d const-wide 0x3e8"
+  },
+  {
+   "name": "limite por tentativa",
+   "group": "bluetooth",
+   "value": 10000,
+   "unit": "ms",
+   "estimated": true
+  },
+  {
+   "name": "fabricante no anúncio",
+   "group": "busca",
+   "value": 22865,
+   "source": "LeScanner.VENDOR_ID"
+  },
+  {
+   "name": "byte mágico do anúncio",
+   "group": "busca",
+   "value": 83,
+   "source": "LeScanner.access$matchesSearchRules / LeScanner.<clinit>"
+  },
+  {
+   "name": "tamanho mínimo do anúncio",
+   "group": "busca",
+   "value": 8,
+   "unit": "bytes",
+   "source": "LeScanner.a([B)"
+  },
+  {
+   "name": "cabeçalho do quadro",
+   "group": "quadro",
+   "value": "QYS",
+   "source": "LeCommand.buildCommand put(81) put(89) put(83)"
+  },
+  {
+   "name": "tamanho do cabeçalho",
+   "group": "quadro",
+   "value": 7,
+   "unit": "bytes",
+   "source": "LeCommand.buildCommand add-int/lit8 7"
+  },
+  {
+   "name": "bit de resposta",
+   "group": "quadro",
+   "value": 32768,
+   "source": "LinkPackageMerge.collectAndMerge (code | 0x8000)"
+  },
+  {
+   "name": "ordem dos bytes",
+   "group": "quadro",
+   "value": "little-endian",
+   "source": "LeCommand.buildCommand ByteOrder.LITTLE_ENDIAN"
+  },
+  {
+   "name": "algoritmo texto puro",
+   "group": "cripto",
+   "value": 0,
+   "source": "EncryptionAlgorithm.<clinit>"
+  },
+  {
+   "name": "algoritmo XOR",
+   "group": "cripto",
+   "value": 1,
+   "source": "EncryptionAlgorithm.<clinit>"
+  },
+  {
+   "name": "tamanho da troca de chave",
+   "group": "cripto",
+   "value": 18,
+   "unit": "bytes",
+   "source": "KeyExchangeMessage.initCommand"
+  },
+  {
+   "name": "unidade do fuso",
+   "group": "cripto",
+   "value": 900000,
+   "unit": "ms",
+   "source": "KeyExchangeMessage.initCommand"
+  },
+  {
+   "name": "endereço usado na troca de chave",
+   "group": "cripto",
+   "value": "endereço BLE do anunciante",
+   "source": "LeManager.a(DeviceWrapper) @0096-00a5 ScanResult.getDevice()"
+  },
+  {
+   "name": "tempo de espera da resposta",
+   "group": "resposta",
+   "value": 5000,
+   "unit": "ms",
+   "source": "BaseMessage.<init> DurationKt.toDuration(5, SECONDS)"
+  },
+  {
+   "name": "estados de sucesso",
+   "group": "resposta",
+   "value": "0 recebido, 3 sucesso",
+   "source": "SetEqualizeMessage$WhenMappings / BaseMessage.a"
+  },
+  {
+   "name": "novas tentativas de comando",
+   "group": "resposta",
+   "value": 0,
+   "source": "x1.a(LeChannel, byte[], long, LinkPackageMerge): uma escrita + withTimeout, sem laço"
+  },
+  {
+   "name": "código troca de chave",
+   "group": "comandos",
+   "value": 0,
+   "source": "KeyExchangeMessage.initCommand"
+  },
+  {
+   "name": "código renomear",
+   "group": "comandos",
+   "value": 3,
+   "source": "SetDeviceNameMessage.initCommand"
+  },
+  {
+   "name": "código ajuste",
+   "group": "comandos",
+   "value": 16,
+   "source": "SetEqualizeMessage.initCommand"
+  },
+  {
+   "name": "código ação",
+   "group": "comandos",
+   "value": 33,
+   "source": "ControlActionMessage.initCommand"
+  },
+  {
+   "name": "nome máximo",
+   "group": "comandos",
+   "value": 28,
+   "unit": "bytes",
+   "source": "SetDeviceNameMessage.<init>: > 28 bytes lança erro (recusa, não corta)"
+  },
+  {
+   "name": "tipo equalizador",
+   "group": "ajustes",
+   "value": 1,
+   "source": "SetEqualizeMessage.initCommand"
+  },
+  {
+   "name": "tipo ruído",
+   "group": "ajustes",
+   "value": 2,
+   "source": "SetAncMessage.initCommand"
+  },
+  {
+   "name": "tipo modo",
+   "group": "ajustes",
+   "value": 4,
+   "source": "SetHeadphonesPlayModeMessage.initCommand"
+  },
+  {
+   "name": "tipo idioma",
+   "group": "ajustes",
+   "value": 0,
+   "source": "SetLanguageMessage.initCommand"
+  },
+  {
+   "name": "tipo tempo de tela",
+   "group": "ajustes",
+   "value": 14,
+   "source": "SetScreenHoldOnTimeMessage.initCommand"
+  },
+  {
+   "name": "tela sempre acesa",
+   "group": "ajustes",
+   "value": -1,
+   "source": "SetScreenHoldOnTimeMessage.ALWAYS_ON = -1; initCommand putInt (JADX)"
+  },
+  {
+   "name": "tempos de tela",
+   "group": "ajustes",
+   "value": "5,10,30,60,300",
+   "unit": "s",
+   "source": "SetScreenHoldOnTimeMessage / tela de tempo de desligamento"
+  },
+  {
+   "name": "equalizador padrão",
+   "group": "equalizador",
+   "value": 0,
+   "source": "EQ.<clinit>"
+  },
+  {
+   "name": "equalizador pop",
+   "group": "equalizador",
+   "value": 1,
+   "source": "EQ.<clinit>"
+  },
+  {
+   "name": "equalizador jazz",
+   "group": "equalizador",
+   "value": 2,
+   "source": "EQ.<clinit>"
+  },
+  {
+   "name": "equalizador rock",
+   "group": "equalizador",
+   "value": 3,
+   "source": "EQ.<clinit>"
+  },
+  {
+   "name": "equalizador clássico",
+   "group": "equalizador",
+   "value": 4,
+   "source": "EQ.<clinit>"
+  },
+  {
+   "name": "equalizador country",
+   "group": "equalizador",
+   "value": 5,
+   "source": "EQ.<clinit>"
+  },
+  {
+   "name": "equalizador personalizado",
+   "group": "equalizador",
+   "value": 255,
+   "source": "EQ.<clinit>"
+  },
+  {
+   "name": "ruído desligado",
+   "group": "ruído",
+   "value": 0,
+   "source": "ANC.<clinit>"
+  },
+  {
+   "name": "ruído cancelamento",
+   "group": "ruído",
+   "value": 1,
+   "source": "ANC.<clinit>"
+  },
+  {
+   "name": "ruído transparência",
+   "group": "ruído",
+   "value": 2,
+   "source": "ANC.<clinit>"
+  },
+  {
+   "name": "modo música",
+   "group": "modo",
+   "value": 0,
+   "source": "PlayMode.<clinit>"
+  },
+  {
+   "name": "modo jogo",
+   "group": "modo",
+   "value": 1,
+   "source": "PlayMode.<clinit>"
+  },
+  {
+   "name": "ação desligar",
+   "group": "ações",
+   "value": 0,
+   "source": "ControlAction.<clinit>"
+  },
+  {
+   "name": "ação reiniciar",
+   "group": "ações",
+   "value": 1,
+   "source": "ControlAction.<clinit>"
+  },
+  {
+   "name": "ação restauração de fábrica",
+   "group": "ações",
+   "value": 2,
+   "source": "ControlAction.<clinit>"
+  },
+  {
+   "name": "ação localizar estojo",
+   "group": "ações",
+   "value": 4,
+   "source": "ControlAction.<clinit>"
+  },
+  {
+   "name": "ação localizar esquerdo",
+   "group": "ações",
+   "value": 5,
+   "source": "ControlAction.<clinit>"
+  },
+  {
+   "name": "ação localizar direito",
+   "group": "ações",
+   "value": 6,
+   "source": "ControlAction.<clinit>"
+  },
+  {
+   "name": "ação localizar celular",
+   "group": "ações",
+   "value": 7,
+   "source": "ControlAction.<clinit>"
+  },
+  {
+   "name": "quantidade de idiomas",
+   "group": "idioma",
+   "value": 184,
+   "source": "Language.<clinit>"
+  },
+  {
+   "name": "idioma português",
+   "group": "idioma",
+   "value": 131,
+   "source": "Language.<clinit> ordinal+1"
+  },
+  {
+   "name": "código funcionalidades",
+   "group": "fone→app",
+   "value": 1,
+   "source": "LeDataStore.parseFromDevice → DeviceFeature.parseBitmap"
+  },
+  {
+   "name": "código informações",
+   "group": "fone→app",
+   "value": 3,
+   "source": "LeDataStore.d"
+  },
+  {
+   "name": "código estado",
+   "group": "fone→app",
+   "value": 16,
+   "source": "LeDataStore.e"
+  },
+  {
+   "name": "bateria esquerda (tipo)",
+   "group": "fone→app",
+   "value": 10,
+   "source": "LeDataStore.e"
+  },
+  {
+   "name": "bateria direita (tipo)",
+   "group": "fone→app",
+   "value": 11,
+   "source": "LeDataStore.e"
+  },
+  {
+   "name": "bateria estojo (tipo)",
+   "group": "fone→app",
+   "value": 12,
+   "source": "LeDataStore.e"
+  },
+  {
+   "name": "bits de carga (tipo)",
+   "group": "fone→app",
+   "value": 240,
+   "source": "LeDataStore.e: new HeadphonesState(b) descartado — não exibido"
+  },
+  {
+   "name": "pedido de achar celular (tipo)",
+   "group": "fone→app",
+   "value": 7,
+   "source": "LeDataStore.a([B)"
+  },
+  {
+   "name": "resposta a pedidos do fone",
+   "group": "fone→app",
+   "value": "[0x00] em código|0x8000",
+   "source": "LeDataStore.a(int)"
+  },
+  {
+   "name": "ajuste fino do eq personalizado",
+   "group": "equalizador",
+   "value": "não encontrado",
+   "estimated": true
+  },
+  {
+   "name": "intervalo de checagem da busca",
+   "group": "bluetooth",
+   "value": 1000,
+   "unit": "ms",
+   "source": "d0.invokeSuspend @01d7 const-wide 0x3e8"
+  },
+  {
+   "name": "duração de uma busca",
+   "group": "bluetooth",
+   "value": 12,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "tamanho do pedaço de escrita",
+   "group": "bluetooth",
+   "value": 210,
+   "unit": "bytes",
+   "source": "x1.a(): max(20, getMtu() - 30) com MTU 240; w1.invokeSuspend chunked"
+  },
+  {
+   "name": "bateria no anúncio",
+   "group": "busca",
+   "value": "[mac 6][tipo u32|u16][estojo][esq][dir][imagem u32] após XOR",
+   "source": "AdvDataKt.toAdvData"
+  },
+  {
+   "name": "tempo de tela recebido",
+   "group": "fone→app",
+   "value": "-1 = sempre; senão 3..300",
+   "source": "LeDataStore.e coerceIn(i, 3, 300)"
+  },
+  {
+   "name": "conexão LE direta (ATT CID 4)",
+   "group": "bluetooth",
+   "value": true,
+   "source": "observado: BlueZ Device1.Connect tenta BR/EDR (btmon Page Timeout); gatttool -t public conecta"
+  },
+  {
+   "name": "handle do valor AA01 na caixa",
+   "group": "bluetooth",
+   "value": 3,
+   "source": "observado: gatttool --characteristics / ATT Read By Type"
+  },
+  {
+   "name": "algoritmo escolhido pela caixa",
+   "group": "cripto",
+   "value": 0,
+   "source": "observado: resposta da troca de chave na caixa real"
+  },
+  {
+   "name": "tipo de idiomas aceitos (código 32)",
+   "group": "fone→app",
+   "value": 0,
+   "source": "observado + LeDataStore.f (SupportedModel tipos 0–5)"
+  },
+  {
+   "name": "tipo de equalizadores aceitos (código 32)",
+   "group": "fone→app",
+   "value": 1,
+   "source": "observado + LeDataStore.f"
+  },
+  {
+   "name": "câmera: evento recebido",
+   "group": "controles do estojo",
+   "value": "KEY_VOLUMEDOWN (scan c00ea) + KEY_KEYBOARD; HID relatório 3 a1 03 e9 00 + relatório 1 tecla 0x28",
+   "source": "observado 26/12/2026: btmon + evtest do dispositivo HID do fone durante o menu do estojo"
+  },
+  {
+   "name": "vídeo curto: toque",
+   "group": "controles do estojo",
+   "value": "caneta BTN_TOUCH em X=2000, Y=1500 (escala 0–4095)",
+   "source": "observado 26/12/2026: btmon + evtest do dispositivo HID do fone durante o menu do estojo"
+  },
+  {
+   "name": "vídeo curto: deslizar para cima",
+   "group": "controles do estojo",
+   "value": "caneta de Y=3000 a Y=1000 em X=2000",
+   "source": "observado 26/12/2026: btmon + evtest do dispositivo HID do fone durante o menu do estojo"
+  },
+  {
+   "name": "assistente de voz: evento recebido",
+   "group": "controles do estojo",
+   "value": "nenhum (sem HID, AVRCP ou AT+BVRA)",
+   "source": "observado 26/12/2026: btmon + evtest do dispositivo HID do fone durante o menu do estojo"
+  },
+  {
+   "name": "código BLE 33 no app original",
+   "group": "controles do estojo",
+   "value": "só trata o tipo 7 (procurar celular); câmera/vídeo/assistente não passam pelo BLE",
+   "source": "LeDataStore tratador do código 33 (JADX)"
+  },
+  {
+   "name": "distância mínima de deslize",
+   "group": "controles do estojo",
+   "value": 400,
+   "unit": "pontos de 4095",
+   "estimated": true,
+   "source": "escolha: o deslize real anda 2000, o toque 0"
+  },
+  {
+   "name": "ação da câmera no computador",
+   "group": "controles do estojo",
+   "value": "foto da primeira webcam física via ffmpeg, salva na pasta Imagens",
+   "estimated": true,
+   "source": "equivalente ao disparador do app de câmera do celular"
+  },
+  {
+   "name": "teclas do vídeo curto no computador",
+   "group": "controles do estojo",
+   "value": "cima=seta baixo, baixo=seta cima, toque=espaço",
+   "estimated": true,
+   "source": "atalhos comuns de sites de vídeos curtos"
+  },
+  {
+   "name": "ação do assistente de voz no computador",
+   "group": "controles do estojo",
+   "value": "tecla Super, se chegar KEY_VOICECOMMAND/KEY_ASSISTANT/KEY_SEARCH",
+   "estimated": true,
+   "source": "sem sinal observado"
+  }
+ ]
+}

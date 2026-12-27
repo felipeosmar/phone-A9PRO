@@ -1,0 +1,19 @@
+[package]
+name = "controle-fone"
+version = "2.0.0"
+edition = "2021"
+description = "Controle do fone A9PRO para Linux"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+egui = "0.31"
+btleplug = "0.11"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+futures = "0.3"
+libc = "0.2"
+uuid = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[profile.release]
+strip = true

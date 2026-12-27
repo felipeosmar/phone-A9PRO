@@ -1,0 +1,21 @@
+# Versiona só o programa (app/) e os arquivos do repositório. O resto desta pasta é o
+# espaço de trabalho do Craft Anything (logs do agente, investigação, prints) e fica fora.
+# Lista branca: para versionar um arquivo novo na raiz, acrescente uma linha !/NOME abaixo.
+# Cuidado: para o git esse espaço de trabalho é "ignorado". Na raiz, `git clean -x` ou
+# `git clean -X` o apagaria, e `git stash --all` o tiraria da pasta.
+/*
+!/.gitignore
+!/README.md
+!/.github/
+!/app/
+
+# Gerados ao compilar, empacotar e pelo --screenshot
+/app/target/
+/app/shots/
+/app/dist/
+/app/AppDir/
+/app/squashfs-root/
+/app/*.AppImage
+/app/*.exe
+/app/*.png
+/app/.claude/
