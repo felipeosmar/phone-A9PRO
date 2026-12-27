@@ -26,6 +26,9 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Os nomes "Versão", "Regras do merge", "Windows (.exe)" e "Linux (AppImage)" são checks
+  # obrigatórios do ruleset "Proteção da main" (Settings → Rules → Rulesets). Ao renomear um
+  # desses jobs, atualize o ruleset; senão o merge fica esperando um check que não vem mais.
   meta:
     name: Versão
     runs-on: ubuntu-24.04
