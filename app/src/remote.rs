@@ -521,7 +521,7 @@ mod tests {
 
     #[test]
     fn finds_real_device_entry() {
-        let text = "I: Bus=0005 Vendor=05ac Product=022c Version=011b\nN: Name=\"Fone X\"\nP: Phys=e8:62:be:ce:4e:73\nU: Uniq=41:42:ff:a9:56:1b\nH: Handlers=kbd mouse6 event25 \nB: PROP=2\nB: EV=1b\nB: KEY=40000000000401 0 0 0 c000000000000 0\nB: ABS=10000000003\n\nI: Bus=0005 Vendor=05ac Product=022c Version=011b\nN: Name=\"Fone X (AVRCP)\"\nH: Handlers=kbd event26 \nB: KEY=2fc800 145200000000 0 10300 49e800000c00 e16800000000f f810000010000ffc\n\n";
+        let text = "I: Bus=0005 Vendor=05ac Product=022c Version=011b\nN: Name=\"Fone X\"\nP: Phys=aa:bb:cc:dd:ee:ff\nU: Uniq=11:22:33:44:55:66\nH: Handlers=kbd mouse6 event25 \nB: PROP=2\nB: EV=1b\nB: KEY=40000000000401 0 0 0 c000000000000 0\nB: ABS=10000000003\n\nI: Bus=0005 Vendor=05ac Product=022c Version=011b\nN: Name=\"Fone X (AVRCP)\"\nH: Handlers=kbd event26 \nB: KEY=2fc800 145200000000 0 10300 49e800000c00 e16800000000f f810000010000ffc\n\n";
         assert_eq!(find_device(text), Some(("Fone X".into(), "/dev/input/event25".into())));
     }
 }

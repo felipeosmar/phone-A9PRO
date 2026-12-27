@@ -160,7 +160,7 @@ em nenhum método de nenhum DEX (procurei os ids `0x7f13004e` e `0x7f130318`).
 
 ## 10. Observado na caixa real (26/12/2026, modo `--diagnostico`)
 
-- **Anúncio da caixa "A9 Pro_BOX"** (`41:42:C7:A7:80:84`, endereço público):
+- **Anúncio da caixa "A9 Pro_BOX"** (`41:42:XX:XX:XX:XX`, endereço público):
   - flags `0x02`, sem "BR/EDR não suportado";
   - dados do fabricante `53 d5 …`, com chave `0xD5`;
   - o endereço decodificado é igual ao endereço BLE;
@@ -214,7 +214,7 @@ Linhas a mais, que mostram dados que a caixa manda mas o original não exibe:
 Linhas sem dado ficam escondidas.
 
 A caixa real **não manda** os tipos 1 (id), 2 (nome), 7 (endereço do fone) nem 9 (versão do
-fone). No código 3 ela mandou: plataforma 256, série `000089B02462`, versão 65545,
+fone). No código 3 ela mandou: plataforma 256, série `0000XXXXXXXX`, versão 65545,
 "Jun 13 2026 16:47:21", hardware "QYS91_V01_2_2509025" e mostrador máximo 512000.
 
 ## 12. Controles do menu do estojo (câmera, vídeo curto, assistente de voz)
